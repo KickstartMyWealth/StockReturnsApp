@@ -446,7 +446,7 @@ const state = {
   allRed: null,        // [{t, price, w, m1, m3, m6, ytd, y1}] from data.json
   oneMonthGainers: null, // [{t, price, w, m1, m3, m6, ytd, y1}] from data.json
   hotPlaysFilter: null, // "AI" | "Mining" | "Oil" | "Defense" | null (section 05 category filter)
-  aiPlays: null, miningPlays: null, oilPlays: null, defensePlay: null, cryptoPlays: null, nuclearPlays: null, quantumPlays: null, saasPlays: null, healthcarePlays: null, miscPlays: null, newAdds: null, newHighs: null, // [{t, price, w, m1, m3, m6, ytd, y1}] from data.json
+  aiPlays: null, miningPlays: null, oilPlays: null, defensePlay: null, cryptoPlays: null, nuclearPlays: null, quantumPlays: null, saasPlays: null, cyberPlays: null, healthcarePlays: null, miscPlays: null, newAdds: null, newHighs: null, // [{t, price, w, m1, m3, m6, ytd, y1}] from data.json
   multiListed: null,   // [{t, price, w, m1, m3, m6, ytd, y1, count, inLists}] from data.json
   etf1YClub: null,      // [{t, n, price, day, w, m1, m3, m6, ytd, y1}] from data.json — whole-ETF-market screen
   stockReturnSelector: null, // [{t, sector, price, day, w, m1, m3, m6, ytd, y1}] from data.json — stocks up 30%+ YTD, bucketed on the client
@@ -457,7 +457,7 @@ const state = {
   returnBucketFilter: null, // "30-50%" | "50-75%" | "75-100%" | "100%+" | null (section 03 bucket filter)
   returnSelectorCategoryFilters: new Set(), // subset of "etfs"/"leveraged"/"green"/"month1" — section 03's category filters, AND'd together when more than one is selected; empty merges stocks + ETFs + All Green + 1M Gainers stocks, deduped by ticker (default)
   returnSelectorSectorFilter: null, // null | a GICS sector string — section 03's sector filter (ETF rows have no sector, so they're excluded whenever a sector is picked)
-  momentumFilter: { foundation:null, all:null, returnSelector:null, stars:null, multi:null, search:null, hot:null, newHighs:null, newAdds:null }, // "3 Ups" | "2 Ups" | "2 Downs" | "3 Downs" | null, per section
+  momentumFilter: { foundation:null, all:null, returnSelector:null, stars:null, multi:null, search:null, hot:null, newHighs:null, newAdds:null, hearts:null }, // "3 Ups" | "2 Ups" | "2 Downs" | "3 Downs" | null, per section
   sort: {                // per-table client-side sort: { key, dir } — click a column header to change
     all: { key: "y1", dir: "desc" },
     returnSelector: { key: "y1", dir: "desc" },
@@ -1010,10 +1010,9 @@ function m3CellClass(w, m1, m3){
 
 // The 5D/1M/2M/3M cells for one row. Every section (01-10) draws them
 // through this one function, so the color rules are the same everywhere.
-// hide2M is for the tables that have no 2M column (04, 06, 07).
-function trendTds(w, m1, m2, m3, hide2M){
+function trendTds(w, m1, m2, m3){
   return pctTd(w, 1, periodCellClass(w, m1, m2, 'w')) + pctTd(m1, 1, periodCellClass(w, m1, m2, 'm1'))
-    + (hide2M ? '' : pctTd(m2, 1, periodCellClass(w, m1, m2, 'm2')))
+    + pctTd(m2, 1, periodCellClass(w, m1, m2, 'm2'))
     + pctTd(m3, 1, m3CellClass(w, m1, m3));
 }
 // 2M and 9M for a ticker whose own row lacks them (New Highs, My Hearts,
@@ -1334,8 +1333,8 @@ function pillsHTML(items, selectedLabel, action){
 // pattern matches one of the four ticker-highlight states (see tickerClass
 // above). Reuses that same classification so "3 Ups" selects exactly the
 // tickers whose box is highlighted green, etc.
-const HOT_CATEGORIES = ["AI", "Mining", "Oil", "Defense", "Crypto", "Nuclear/Energy", "Quantum", "SaaS", "Healthcare", "Misc"];
-const HOT_CATEGORY_KEYS = { "AI":"aiPlays", "Mining":"miningPlays", "Oil":"oilPlays", "Defense":"defensePlay", "Crypto":"cryptoPlays", "Nuclear/Energy":"nuclearPlays", "Quantum":"quantumPlays", "SaaS":"saasPlays", "Healthcare":"healthcarePlays", "Misc":"miscPlays" };
+const HOT_CATEGORIES = ["AI", "Mining", "Oil", "Defense", "Crypto", "Nuclear/Energy", "Quantum", "SaaS", "CyberSecurity", "Healthcare", "Misc"];
+const HOT_CATEGORY_KEYS = { "AI":"aiPlays", "Mining":"miningPlays", "Oil":"oilPlays", "Defense":"defensePlay", "Crypto":"cryptoPlays", "Nuclear/Energy":"nuclearPlays", "Quantum":"quantumPlays", "SaaS":"saasPlays", "CyberSecurity":"cyberPlays", "Healthcare":"healthcarePlays", "Misc":"miscPlays" };
 const MOMENTUM_FILTERS = ["3 Ups", "2 Ups", "2 Downs", "3 Downs"];
 const MOMENTUM_FILTER_CLASS = { "3 Ups":"mom-pos", "2 Ups":"mom-trend", "2 Downs":"mom-warn", "3 Downs":"mom-neg" };
 // A fund counts as "leveraged" for the Leveraged ETFs toggle if its name
@@ -1441,7 +1440,7 @@ function render(){
     .map(r => ({
       t: r.t, n: r.n,
       day: retField(r.t, "1D"), w: retField(r.t, "5D"), m1: retField(r.t, "1M"),
-      m2: retField(r.t, "2M"), m3: retField(r.t, "3M"), m6: retField(r.t, "6M"), ytd: retField(r.t, "YTD"), y1: retField(r.t, "1Y")
+      m2: retField(r.t, "2M"), m3: retField(r.t, "3M"), m6: retField(r.t, "6M"), m9: retField(r.t, "9M"), ytd: retField(r.t, "YTD"), y1: retField(r.t, "1Y")
     }))
     .filter(r => matchesMomentumFilter(state.momentumFilter.all, r.w, r.m1, r.m2));
   const allBody =
@@ -1681,13 +1680,13 @@ function render(){
     + (hotRows.length
       ? '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("hot","t","TICKER") + sortableTh("hot","category","GROUP")
-        + sortableTh("hot","w","5D") + sortableTh("hot","m1","1M") + sortableTh("hot","m3","3M")
-        + sortableTh("hot","m6","6M") + sortableTh("hot","ytd","YTD") + sortableTh("hot","y1","1Y")
+        + sortableTh("hot","day","TODAY","today-col") + sortableTh("hot","w","5D") + sortableTh("hot","m1","1M") + sortableTh("hot","m2","2M") + sortableTh("hot","m3","3M")
+        + sortableTh("hot","m6","6M") + sortableTh("hot","m9","9M") + sortableTh("hot","ytd","YTD") + sortableTh("hot","y1","1Y")
         + '</tr></thead><tbody>'
         + sortRows(hotRows, state.sort.hot.key, state.sort.hot.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1703,18 +1702,18 @@ function render(){
         + momentumPillsHTML("newAdds", state.momentumFilter.newAdds)
         + '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("newAdds","t","TICKER") + sortableTh("newAdds","category","GROUP")
-        + sortableTh("newAdds","w","5D") + sortableTh("newAdds","m1","1M") + sortableTh("newAdds","m3","3M")
-        + sortableTh("newAdds","m6","6M") + sortableTh("newAdds","ytd","YTD") + sortableTh("newAdds","y1","1Y")
+        + sortableTh("newAdds","day","TODAY","today-col") + sortableTh("newAdds","w","5D") + sortableTh("newAdds","m1","1M") + sortableTh("newAdds","m2","2M") + sortableTh("newAdds","m3","3M")
+        + sortableTh("newAdds","m6","6M") + sortableTh("newAdds","m9","9M") + sortableTh("newAdds","ytd","YTD") + sortableTh("newAdds","y1","1Y")
         + '</tr></thead><tbody>'
         + sortRows(naShown, state.sort.newAdds.key, state.sort.newAdds.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET-CLOSE RUN</div>');
 
-  const nhRows = ((state.newHighs && state.newHighs.rows) || []).map(r => r.m2 != null ? r : { ...r, m2: longRet(r.t).m2 });
+  const nhRows = ((state.newHighs && state.newHighs.rows) || []).map(r => r.m2 != null ? r : { ...r, ...longRet(r.t) });
   const nhShown = nhRows.filter(r => matchesMomentumFilter(state.momentumFilter.newHighs, r.w, r.m1, r.m2));
   const newHighsBody =
     '<div class="note">Running list for the past 7 days: every stock and ETF that hit a new 52 week high. DAYS shows how many days this week it set a new high. A ticker drops off 7 days after its last new high. The list builds up over the week.</div>'
@@ -1723,14 +1722,14 @@ function render(){
         + momentumPillsHTML("newHighs", state.momentumFilter.newHighs)
         + '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("newHighs","t","TICKER") + sortableTh("newHighs","days","DAYS") + sortableTh("newHighs","last","LAST HIGH")
-        + sortableTh("newHighs","day","TODAY","today-col") + sortableTh("newHighs","w","5D") + sortableTh("newHighs","m1","1M") + sortableTh("newHighs","m3","3M")
-        + sortableTh("newHighs","m6","6M") + sortableTh("newHighs","ytd","YTD") + sortableTh("newHighs","y1","1Y")
+        + sortableTh("newHighs","day","TODAY","today-col") + sortableTh("newHighs","w","5D") + sortableTh("newHighs","m1","1M") + sortableTh("newHighs","m2","2M") + sortableTh("newHighs","m3","3M")
+        + sortableTh("newHighs","m6","6M") + sortableTh("newHighs","m9","9M") + sortableTh("newHighs","ytd","YTD") + sortableTh("newHighs","y1","1Y")
         + '</tr></thead><tbody>'
         + sortRows(nhShown, state.sort.newHighs.key, state.sort.newHighs.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:center;font-weight:600;">' + r.days + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;white-space:nowrap;">' + esc((r.last || '').slice(5)) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET RUN</div>');
@@ -1748,16 +1747,18 @@ function render(){
       day: g("1D","change"), w: g("5D","ch1w"), m1: g("1M","ch1m"), m2: retField(t,"2M") ?? longRet(t).m2, m3: g("3M","ch3m"),
       m6: g("6M","ch6m"), m9: retField(t,"9M") ?? longRet(t).m9, ytd: g("YTD","chYTD"), y1: g("1Y","ch1y") };
   });
+  const heartShown = heartRows.filter(r => matchesMomentumFilter(state.momentumFilter.hearts, r.w, r.m1, r.m2));
   const heartsBody =
     '<div class="note">Hearts are only saved on this device</div>'
     + (heartRows.length ? '<div class="note">All your hearts are checked and shown on the chart. Uncheck a box to remove that ticker from the chart.' + (state.uncheck.some(t => heartList.includes(t)) ? ' <button class="chartbtn" data-action="cmpClear" style="margin:0 0 0 6px;">Check all</button>' : '') + '</div>' + (heartList.some(t => !state.uncheck.includes(t)) ? originChartHTML(heartList.filter(t => !state.uncheck.includes(t)), (state.uncheck.some(t => heartList.includes(t)) ? 'Selected Hearts' : 'My Hearts') + ' Against Benchmarks', true) : '<div class="note">No tickers checked. Check a box to show it on the chart.</div>') : '')
     + (heartRows.length
-      ? '<div class="gwrap"><table class="gtable"><thead><tr>'
+      ? momentumPillsHTML("hearts", state.momentumFilter.hearts)
+        + '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("hearts","t","TICKER") + sortableTh("hearts","n","NAME")
         + sortableTh("hearts","day","TODAY","today-col") + sortableTh("hearts","w","5D") + sortableTh("hearts","m1","1M")
         + sortableTh("hearts","m2","2M") + sortableTh("hearts","m3","3M") + sortableTh("hearts","m6","6M") + sortableTh("hearts","m9","9M") + sortableTh("hearts","ytd","YTD") + sortableTh("hearts","y1","1Y")
         + '</tr></thead><tbody>'
-        + sortRows(heartRows, state.sort.hearts.key, state.sort.hearts.dir).map(r =>
+        + sortRows(heartShown, state.sort.hearts.key, state.sort.hearts.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + cmpBox(r.t) + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
             + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
@@ -1936,6 +1937,7 @@ async function loadData(force){
         nuclearPlays: j.nuclearPlays || null,
         quantumPlays: j.quantumPlays || null,
         saasPlays: j.saasPlays || null,
+        cyberPlays: j.cyberPlays || null,
         healthcarePlays: j.healthcarePlays || null,
         newAdds: j.newAdds || null,
         newHighs: j.newHighs || null,
