@@ -498,6 +498,8 @@ async function main() {
     }
     rows.sort((a, b) => b.days - a.days || (b.y1 ?? -1e9) - (a.y1 ?? -1e9));
     newHighs = { asOf: todayNH, total: rows.length, rows: rows.slice(0, 500), state: st };
+    // 2M decides each row's color in the app, same as every other list.
+    await attachExtraReturns([newHighs.rows]);
     console.log("New Highs this week:", rows.length);
   } catch (e) {
     console.warn("New Highs failed:", e.message);
