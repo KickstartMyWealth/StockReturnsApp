@@ -457,7 +457,7 @@ const state = {
   returnBucketFilter: null, // "30-50%" | "50-75%" | "75-100%" | "100%+" | null (section 03 bucket filter)
   returnSelectorCategoryFilters: new Set(), // subset of "etfs"/"leveraged"/"green"/"month1" — section 03's category filters, AND'd together when more than one is selected; empty merges stocks + ETFs + All Green + 1M Gainers stocks, deduped by ticker (default)
   returnSelectorSectorFilter: null, // null | a GICS sector string — section 03's sector filter (ETF rows have no sector, so they're excluded whenever a sector is picked)
-  momentumFilter: { foundation:null, all:null, returnSelector:null, stars:null, multi:null, search:null, hot:null }, // "3 Ups" | "2 Ups" | "2 Downs" | "3 Downs" | null, per section
+  momentumFilter: { foundation:null, all:null, returnSelector:null, stars:null, multi:null, search:null, hot:null, newHighs:null, newAdds:null }, // "3 Ups" | "2 Ups" | "2 Downs" | "3 Downs" | null, per section
   sort: {                // per-table client-side sort: { key, dir } — click a column header to change
     all: { key: "y1", dir: "desc" },
     returnSelector: { key: "y1", dir: "desc" },
@@ -840,7 +840,7 @@ async function performSearch(inputId){
       return {
         t, n, price: num(v.price),
         day: num(v.change), w: num(v.ch1w), m1: num(v.ch1m), m3: num(v.ch3m),
-        m2: null, m9: null, // live lookup source doesn't serve 2-month or 9-month fields; batch-tracked tickers above do
+        ...longRet(t), // m2 and m9: the search source doesn't serve 2-month or 9-month fields
         m6: num(v.ch6m), ytd: num(v.chYTD), y1: num(v.ch1y),
         inLists: findListings(t)
       };
@@ -1006,6 +1006,34 @@ function m3CellClass(w, m1, m3){
     if (w < 0 && m1 < 0) return up ? 'tick-warn' : 'tick-neg';
   }
   return up ? 'tick-pos' : 'tick-neg';
+}
+
+// The 5D/1M/2M/3M cells for one row. Every section (01-10) draws them
+// through this one function, so the color rules are the same everywhere.
+// hide2M is for the tables that have no 2M column (04, 06, 07).
+function trendTds(w, m1, m2, m3, hide2M){
+  return pctTd(w, 1, periodCellClass(w, m1, m2, 'w')) + pctTd(m1, 1, periodCellClass(w, m1, m2, 'm1'))
+    + (hide2M ? '' : pctTd(m2, 1, periodCellClass(w, m1, m2, 'm2')))
+    + pctTd(m3, 1, m3CellClass(w, m1, m3));
+}
+// 2M and 9M for a ticker whose own row lacks them (New Highs, My Hearts,
+// Search): taken from any other list that has them, else worked out from
+// the published daily history. Without 2M a row can't be color coded.
+let _listRet = null;
+function longRet(t){
+  if (!_listRet){
+    _listRet = {};
+    for (const v of Object.values(state)){
+      const rows = Array.isArray(v) ? v : (v && Array.isArray(v.rows) ? v.rows : []);
+      for (const r of rows) if (r && r.t && r.m2 != null && !_listRet[r.t]) _listRet[r.t] = { m2: r.m2, m9: r.m9 ?? null };
+    }
+  }
+  if (_listRet[t]) return _listRet[t];
+  const arr = _histData && _histData.d[t];
+  if (!arr) return { m2: null, m9: null };
+  const hist = [];
+  for (let i = 0; i < arr.length; i++) if (arr[i] != null) hist.push({ d: _histData.axis[i], c: arr[i] });
+  return (_listRet[t] = { m2: compute2MFromHistory(hist), m9: compute9MFromHistory(hist) });
 }
 
 // Lightweight custom SVG line chart \u2014 normalized (% change from the
@@ -1430,7 +1458,7 @@ function render(){
     + sortRows(baseRows, state.sort.all.key, state.sort.all.dir).map(r =>
         '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
         + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+        + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
         + '</tr>').join('')
     + '</tbody></table></div>';
 
@@ -1483,7 +1511,7 @@ function render(){
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.n) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:9.5px;">' + esc(r.inLists.join(', ') || '\u2014') + '</td>'
             + '<td style="color:var(--ink-faint);">' + (r.price != null ? '$' + r.price.toFixed(2) : '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '<tr><td colspan="12" style="text-align:left;color:var(--teal);font-family:var(--mono);font-size:9px;letter-spacing:1.5px;padding-top:14px;border-top:2px solid var(--line);">BENCHMARKS</td></tr>'
         + searchBenchmarks.map(r =>
@@ -1491,7 +1519,7 @@ function render(){
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.n) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:9.5px;">' + esc(r.inLists.join(', ') || '\u2014') + '</td>'
             + '<td style="color:var(--ink-faint);">' + (r.price != null ? '$' + r.price.toFixed(2) : '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '')
@@ -1587,7 +1615,7 @@ function render(){
         + sortRows(returnRows, state.sort.returnSelector.key, state.sort.returnSelector.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.sector || r.n || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || r.n || '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1609,7 +1637,7 @@ function render(){
         '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
         + '<td title="' + esc(r.sector || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || '\u2014') + '</td>'
         + '<td>' + "\u2605".repeat(Math.min(r.stars||1,7)) + (r.since?' \u00b7 '+fmtDate(r.since):'') + '</td>'
-        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+        + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
         + '</tr>').join('')
     + '</tbody></table></div>';
   const hotPlaySet = new Set([].concat(...HOT_CATEGORIES.map(cat => (state[HOT_CATEGORY_KEYS[cat]] || []).map(x => x.t))));
@@ -1631,7 +1659,7 @@ function render(){
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.sector || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || '\u2014') + '</td>'
             + '<td>' + esc((r.inLists || '') + (hotPlaySet.has(r.t) ? (r.inLists ? ', ' : '') + 'Plays' : '')) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1659,46 +1687,50 @@ function render(){
         + sortRows(hotRows, state.sort.hot.key, state.sort.hot.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
 
   const naRows = (state.newAdds && state.newAdds.rows) || [];
+  const naShown = naRows.filter(r => matchesMomentumFilter(state.momentumFilter.newAdds, r.w, r.m1, r.m2));
   const naMonth = state.newAdds && state.newAdds.month
     ? new Date(state.newAdds.month + '-01T12:00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' }) : '';
   const newAddsBody =
     '<div class="note">Tickers added by the monthly scan of analyst and publisher picks (last 12 months). They are also placed in a Hot Plays filter and appear in 03 when they qualify. Shown here even if the 1 year return is under 30%, which hides them in 05.</div>'
     + (naRows.length
       ? '<div class="group-label">ADDED IN ' + esc(naMonth.toUpperCase()) + ' \u00b7 ' + naRows.length + ' OF ' + state.newAdds.total + ' FOUND IN DATA</div>'
+        + momentumPillsHTML("newAdds", state.momentumFilter.newAdds)
         + '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("newAdds","t","TICKER") + sortableTh("newAdds","category","GROUP")
         + sortableTh("newAdds","w","5D") + sortableTh("newAdds","m1","1M") + sortableTh("newAdds","m3","3M")
         + sortableTh("newAdds","m6","6M") + sortableTh("newAdds","ytd","YTD") + sortableTh("newAdds","y1","1Y")
         + '</tr></thead><tbody>'
-        + sortRows(naRows, state.sort.newAdds.key, state.sort.newAdds.dir).map(r =>
+        + sortRows(naShown, state.sort.newAdds.key, state.sort.newAdds.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET-CLOSE RUN</div>');
 
-  const nhRows = (state.newHighs && state.newHighs.rows) || [];
+  const nhRows = ((state.newHighs && state.newHighs.rows) || []).map(r => r.m2 != null ? r : { ...r, m2: longRet(r.t).m2 });
+  const nhShown = nhRows.filter(r => matchesMomentumFilter(state.momentumFilter.newHighs, r.w, r.m1, r.m2));
   const newHighsBody =
     '<div class="note">Running list for the past 7 days: every stock and ETF that hit a new 52 week high. DAYS shows how many days this week it set a new high. A ticker drops off 7 days after its last new high. The list builds up over the week.</div>'
     + (nhRows.length
       ? '<div class="group-label">' + (state.newHighs.total || nhRows.length) + ' AT NEW 52 WEEK HIGHS THIS WEEK' + ((state.newHighs.total || 0) > nhRows.length ? ' \u00b7 TOP ' + nhRows.length + ' SHOWN' : '') + '</div>'
+        + momentumPillsHTML("newHighs", state.momentumFilter.newHighs)
         + '<div class="gwrap"><table class="gtable"><thead><tr>'
         + sortableTh("newHighs","t","TICKER") + sortableTh("newHighs","days","DAYS") + sortableTh("newHighs","last","LAST HIGH")
         + sortableTh("newHighs","day","TODAY","today-col") + sortableTh("newHighs","w","5D") + sortableTh("newHighs","m1","1M") + sortableTh("newHighs","m3","3M")
         + sortableTh("newHighs","m6","6M") + sortableTh("newHighs","ytd","YTD") + sortableTh("newHighs","y1","1Y")
         + '</tr></thead><tbody>'
-        + sortRows(nhRows, state.sort.newHighs.key, state.sort.newHighs.dir).map(r =>
+        + sortRows(nhShown, state.sort.newHighs.key, state.sort.newHighs.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:center;font-weight:600;">' + r.days + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;white-space:nowrap;">' + esc((r.last || '').slice(5)) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3, true) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET RUN</div>');
@@ -1713,8 +1745,8 @@ function render(){
     const g = (k, mk) => { const v = retField(t, k); return v != null ? v : (m && m[mk] != null ? m[mk] : null); };
     const known = ALL_TICKERS.find(x => x.t === t);
     return { t, n: (known && known.n) || (m && m.name) || "",
-      day: g("1D","change"), w: g("5D","ch1w"), m1: g("1M","ch1m"), m2: retField(t,"2M"), m3: g("3M","ch3m"),
-      m6: g("6M","ch6m"), m9: retField(t,"9M"), ytd: g("YTD","chYTD"), y1: g("1Y","ch1y") };
+      day: g("1D","change"), w: g("5D","ch1w"), m1: g("1M","ch1m"), m2: retField(t,"2M") ?? longRet(t).m2, m3: g("3M","ch3m"),
+      m6: g("6M","ch6m"), m9: retField(t,"9M") ?? longRet(t).m9, ytd: g("YTD","chYTD"), y1: g("1Y","ch1y") };
   });
   const heartsBody =
     '<div class="note">Hearts are only saved on this device</div>'
@@ -1728,7 +1760,7 @@ function render(){
         + sortRows(heartRows, state.sort.hearts.key, state.sort.hearts.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + cmpBox(r.t) + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + trendTds(r.w, r.m1, r.m2, r.m3) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label">TAP THE \u2661 NEXT TO ANY TICKER TO ADD IT HERE</div>');
@@ -1751,7 +1783,7 @@ function render(){
           + rows.map(r =>
               '<tr><td' + tickerClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M")) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
               + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-              + pctTd(retField(r.t,"1D"), 1, 'today-col') + pctTd(retField(r.t,"5D"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'w')) + pctTd(retField(r.t,"1M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm1')) + pctTd(retField(r.t,"2M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm2')) + pctTd(retField(r.t,"3M"), 1, m3CellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"3M"))) + ["6M","9M","YTD","1Y"].map(k => pctTd(retField(r.t, k), 1)).join('')
+              + pctTd(retField(r.t,"1D"), 1, 'today-col') + trendTds(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), retField(r.t,"3M")) + ["6M","9M","YTD","1Y"].map(k => pctTd(retField(r.t, k), 1)).join('')
               + '</tr>').join('')
           + '</tbody></table></div>';
       }).join('');
@@ -1914,6 +1946,7 @@ async function loadData(force){
         stockReturnSelector: j.stockReturnSelector || null,
         loading: false
       });
+      _listRet = null; // rebuild the 2M/9M lookup from the fresh lists
       render();
       return;
     } catch {}
