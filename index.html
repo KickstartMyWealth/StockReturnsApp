@@ -993,6 +993,21 @@ function periodCellClass(w, m1, m2, field){
   return '';
 }
 
+// Fill for the 3M cell. Same idea as tickerClass, with 3M as the longer
+// window: green = 5D, 1M and 3M all up; red = all down; yellow = 5D and 1M
+// down but 3M up; light blue = 5D and 1M up but 3M down. When 5D and 1M
+// disagree (or are missing), falls back to 3M's own sign, so the column is
+// always color coded.
+function m3CellClass(w, m1, m3){
+  if (m3 == null) return '';
+  const up = m3 >= 0;
+  if (w != null && m1 != null){
+    if (w > 0 && m1 > 0) return up ? 'tick-pos' : 'tick-trend';
+    if (w < 0 && m1 < 0) return up ? 'tick-warn' : 'tick-neg';
+  }
+  return up ? 'tick-pos' : 'tick-neg';
+}
+
 // Lightweight custom SVG line chart \u2014 normalized (% change from the
 // start of the window) so a stock's price and an index's price level are
 // directly comparable on the same axis. No charting library needed.
@@ -1415,7 +1430,7 @@ function render(){
     + sortRows(baseRows, state.sort.all.key, state.sort.all.dir).map(r =>
         '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
         + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
         + '</tr>').join('')
     + '</tbody></table></div>';
 
@@ -1468,7 +1483,7 @@ function render(){
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.n) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:9.5px;">' + esc(r.inLists.join(', ') || '\u2014') + '</td>'
             + '<td style="color:var(--ink-faint);">' + (r.price != null ? '$' + r.price.toFixed(2) : '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '<tr><td colspan="12" style="text-align:left;color:var(--teal);font-family:var(--mono);font-size:9px;letter-spacing:1.5px;padding-top:14px;border-top:2px solid var(--line);">BENCHMARKS</td></tr>'
         + searchBenchmarks.map(r =>
@@ -1476,7 +1491,7 @@ function render(){
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.n) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:9.5px;">' + esc(r.inLists.join(', ') || '\u2014') + '</td>'
             + '<td style="color:var(--ink-faint);">' + (r.price != null ? '$' + r.price.toFixed(2) : '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '')
@@ -1572,7 +1587,7 @@ function render(){
         + sortRows(returnRows, state.sort.returnSelector.key, state.sort.returnSelector.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.sector || r.n || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || r.n || '\u2014') + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1594,7 +1609,7 @@ function render(){
         '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
         + '<td title="' + esc(r.sector || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || '\u2014') + '</td>'
         + '<td>' + "\u2605".repeat(Math.min(r.stars||1,7)) + (r.since?' \u00b7 '+fmtDate(r.since):'') + '</td>'
-        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+        + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
         + '</tr>').join('')
     + '</tbody></table></div>';
   const hotPlaySet = new Set([].concat(...HOT_CATEGORIES.map(cat => (state[HOT_CATEGORY_KEYS[cat]] || []).map(x => x.t))));
@@ -1616,7 +1631,7 @@ function render(){
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.sector || '\u2014') + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.sector || '\u2014') + '</td>'
             + '<td>' + esc((r.inLists || '') + (hotPlaySet.has(r.t) ? (r.inLists ? ', ' : '') + 'Plays' : '')) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1644,7 +1659,7 @@ function render(){
         + sortRows(hotRows, state.sort.hot.key, state.sort.hot.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + [r.w, r.m1, r.m3, r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '');
@@ -1664,7 +1679,7 @@ function render(){
         + sortRows(naRows, state.sort.newAdds.key, state.sort.newAdds.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;">' + esc(r.category) + '</td>'
-            + [r.w, r.m1, r.m3, r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET-CLOSE RUN</div>');
@@ -1683,7 +1698,7 @@ function render(){
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td style="text-align:center;font-weight:600;">' + r.days + '</td>'
             + '<td style="text-align:left;color:var(--ink-faint);font-size:10.5px;white-space:nowrap;">' + esc((r.last || '').slice(5)) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + [r.w, r.m1, r.m3, r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + [r.w, r.m1].map(v => pctTd(v, 1)).join('') + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label" style="color:var(--rust)">AWAITING FIRST MARKET RUN</div>');
@@ -1713,7 +1728,7 @@ function render(){
         + sortRows(heartRows, state.sort.hearts.key, state.sort.hearts.dir).map(r =>
             '<tr><td' + tickerClass(r.w, r.m1, r.m2) + '>' + cmpBox(r.t) + heartBtn(r.t) + esc(r.t) + '</td>'
             + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + [r.m3, r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
+            + pctTd(r.day, 1, 'today-col') + pctTd(r.w, 1, periodCellClass(r.w, r.m1, r.m2, 'w')) + pctTd(r.m1, 1, periodCellClass(r.w, r.m1, r.m2, 'm1')) + pctTd(r.m2, 1, periodCellClass(r.w, r.m1, r.m2, 'm2')) + pctTd(r.m3, 1, m3CellClass(r.w, r.m1, r.m3)) + [r.m6, r.m9, r.ytd, r.y1].map(v => pctTd(v, 1)).join('')
             + '</tr>').join('')
         + '</tbody></table></div>'
       : '<div class="group-label">TAP THE \u2661 NEXT TO ANY TICKER TO ADD IT HERE</div>');
@@ -1736,7 +1751,7 @@ function render(){
           + rows.map(r =>
               '<tr><td' + tickerClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M")) + '>' + heartBtn(r.t) + esc(r.t) + '</td>'
               + '<td title="' + esc(r.n) + '" style="text-align:left;color:var(--ink-faint);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.n) + '</td>'
-              + pctTd(retField(r.t,"1D"), 1, 'today-col') + pctTd(retField(r.t,"5D"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'w')) + pctTd(retField(r.t,"1M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm1')) + pctTd(retField(r.t,"2M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm2')) + ["3M","6M","9M","YTD","1Y"].map(k => pctTd(retField(r.t, k), 1)).join('')
+              + pctTd(retField(r.t,"1D"), 1, 'today-col') + pctTd(retField(r.t,"5D"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'w')) + pctTd(retField(r.t,"1M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm1')) + pctTd(retField(r.t,"2M"), 1, periodCellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"2M"), 'm2')) + pctTd(retField(r.t,"3M"), 1, m3CellClass(retField(r.t,"5D"), retField(r.t,"1M"), retField(r.t,"3M"))) + ["6M","9M","YTD","1Y"].map(k => pctTd(retField(r.t, k), 1)).join('')
               + '</tr>').join('')
           + '</tbody></table></div>';
       }).join('');
